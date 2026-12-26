@@ -1,0 +1,67 @@
+name: exp-origin
+on:
+  push:
+    branches: [exp-origin]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [new, old, no-later-check]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: old code with the new tests
+        if: matrix.code == 'old'
+        run: git fetch -q --depth 1 origin exp-7474 && git checkout -q FETCH_HEAD -- core/pkg/fixhandler/kustomize_overlay.go && git diff --cached --stat
+      - name: without the check for later changes
+        if: matrix.code == 'no-later-check'
+        run: |
+          python3 - <<'P'
+          p='core/pkg/fixhandler/kustomize_overlay.go'; t=open(p).read(); a='if containersChangeAfterRemediation(meta, targetKind'
+          assert t.count(a)==1; open(p,'w').write(t.replace(a,'if false && containersChangeAfterRemediation(meta, targetKind'))
+          P
+      - name: tests
+        run: go test -v -count=1 ./core/pkg/fixhandler/... > t.txt; r=$?; grep -E '^(ok|FAIL)|--- FAIL|^--- SKIP|Error:  |\.go:[0-9]+:[0-9]+:' t.txt | cut -c1-260 | head -40; echo "pass $(grep -c '^--- PASS' t.txt) skip $(grep -c '^--- SKIP' t.txt)"; exit $r
+        shell: bash {0}
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        with:
+          version: v2.15.0
+          args: --timeout 20m ./core/pkg/fixhandler/...
+  keda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: CGO_ENABLED=0 go build -o ks .
+      - run: |
+          pip install -q pyyaml
+          git clone -q --depth 1 https://github.com/kedacore/keda up
+          KS=$PWD/ks timeout 1500 python3 zz_rt.py run-keda up/config 2>&1 | tee out.txt | cut -c1-300 | head -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-keda-fixed
+          path: |
+            out.txt
+            run-*/fix.log
+            run-*/src

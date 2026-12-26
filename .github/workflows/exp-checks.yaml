@@ -1,0 +1,33 @@
+name: exp-checks
+on:
+  push:
+    branches: [exp-7486-7487]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: httphandler tests
+        run: cd httphandler; go test -v -count=1 ./handlerequests/v1/ > t.txt; r=$?; grep -E '^(ok|FAIL)|--- FAIL|^--- SKIP|IPv4MappedIPv6' t.txt; echo "pass $(grep -c '^--- PASS' t.txt) skip $(grep -c '^--- SKIP' t.txt)"; rm t.txt; exit $r
+        shell: bash {0}
+      - name: mutations
+        if: always()
+        run: python3 zz_mut.py
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        if: always()
+        with:
+          version: v2.15.0
+          args: --timeout 20m ./core/pkg/policytest/...
+      - name: lint for Windows and httphandler
+        if: always()
+        run: |
+          GOOS=windows golangci-lint run --timeout 20m ./core/pkg/policytest/...
+          cd httphandler && golangci-lint run --timeout 20m ./handlerequests/v1/...

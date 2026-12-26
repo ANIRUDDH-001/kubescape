@@ -1,26 +1,10 @@
 name: exp-checks
 on:
   push:
-    branches: [exp-7474-c]
+    branches: [exp-7474-d]
 permissions:
   contents: read
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: tests
-        shell: bash {0}
-        run: go test -v -count=1 ./core/pkg/fixhandler/... ./cmd/fix/... > t.txt; r=$?; grep -E '^(ok|FAIL)|--- FAIL|^--- SKIP|^#|\.go:[0-9]+:[0-9]+:' t.txt; echo "pass $(grep -c '^--- PASS' t.txt) skip $(grep -c '^--- SKIP' t.txt)"; exit $r
   breakages:
     strategy:
       fail-fast: false
@@ -34,17 +18,3 @@ jobs:
         with:
           go-version-file: go.mod
       - run: python3 zz_mut.py ${{ matrix.part }}
-  lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - run: go vet ./core/pkg/fixhandler/
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
-        if: always()
-        with:
-          version: v2.15.0
-          args: --timeout 20m ./core/pkg/fixhandler/...

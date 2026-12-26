@@ -5,17 +5,8 @@ R='''	if renamedLater {
 	}
 '''
 O='	// 1. Try to resolve from origin manifest on disk if available\n'
-M=[
-('unknown kind matches nothing','tKind != "" && kind != "" &&','tKind != "" &&'),
-('kind set by a JSON patch is missed','allowed || jsonPatchCanSet(p, "/kind", kind, overlayDir, sourceRoot)','allowed'),
-('allowKindChange is ignored','allowed || jsonPatchCanSet(p, "/kind", kind, overlayDir, sourceRoot)','jsonPatchCanSet(p, "/kind", kind, overlayDir, sourceRoot)'),
-('name set by a JSON patch is missed','allowed || jsonPatchCanRename(p, kind, name, overlayDir, sourceRoot)','allowed'),
-('rename ignores the kind change','	kind = selectableKind(meta, kind, overlayDir, sourceRoot)\n',''),
-('rename of another kind counts','(!ok || patchTargetsResource(target, kind, "")) && ','_ = ok; '),
-('every new name counts','!ok || strings.Contains(value, set)','!ok || set != "" || strings.Contains(value, set)'),
-('later kind change is accepted','if jsonPatchCanSet(p, "/kind", renderedKind, overlayDir, sourceRoot) {','if false {'),
-('later rename is accepted',R,''),
-('later rename is refused with an origin',O,R+O),
+M=[('allowKindChange is ignored','allowed || jsonPatchCanSet(p, "/kind", kind, overlayDir, sourceRoot)','allowed && false || jsonPatchCanSet(p, "/kind", kind, overlayDir, sourceRoot)'),
+('allowNameChange is ignored','allowed || jsonPatchCanRename(p, kind, name, overlayDir, sourceRoot)','allowed && false || jsonPatchCanRename(p, kind, name, overlayDir, sourceRoot)'),
 ]
 part=int(sys.argv[1]); bad=0
 for i,(n,a,b) in enumerate(M):

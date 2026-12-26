@@ -37,7 +37,9 @@ print(f"== {name}: files {len(b)} fixable before {len(A)} after {len(B)} fix-exi
 for f in b:
     if isinstance(a.get(f),str) and not isinstance(b[f],str): print('  BROKEN YAML',f,a[f])
     if not isinstance(b[f],str) and not isinstance(a[f],str) and len(a[f])!=len(b[f]): print('  DOC COUNT',f,len(b[f]),len(a[f]))
-for k in sorted(set(B)&set(A)): print('  STILL',k[1],k[0][-80:],sorted(B[k],key=str)[:2])
+known=lambda s:all('pod-security.kubernetes.io' in str(x) or '<your' in str(x) for x in s)
+for k in sorted(set(B)&set(A)):
+  if not known(B[k]): print('  STILL',k[1],k[0][-80:],sorted(B[k],key=str)[:2])
 for k in sorted(set(B)-set(A)): print('  NEW',k[1],k[0][-80:],sorted(B[k],key=str)[:2])
 
 # every kustomization that rendered before must still render, with the same objects

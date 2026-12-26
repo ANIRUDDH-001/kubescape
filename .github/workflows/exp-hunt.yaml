@@ -29,14 +29,20 @@ jobs:
       max-parallel: 8
       matrix:
         include:
-          - {name: argocd, repo: argoproj/argo-cd, path: manifests}
-          - {name: kueue, repo: kubernetes-sigs/kueue, path: config}
-          - {name: metrics-server, repo: kubernetes-sigs/metrics-server, path: manifests}
-          - {name: trust-manager, repo: cert-manager/trust-manager, path: deploy}
-          - {name: flux2, repo: fluxcd/flux2, path: manifests}
-          - {name: cluster-api, repo: kubernetes-sigs/cluster-api, path: config}
-          - {name: kube-prometheus, repo: prometheus-operator/kube-prometheus, path: manifests}
-          - {name: tekton, repo: tektoncd/pipeline, path: config}
+          - {name: capi-core, repo: kubernetes-sigs/cluster-api, path: core/config}
+          - {name: capi-kubeadm, repo: kubernetes-sigs/cluster-api, path: bootstrap/kubeadm/config}
+          - {name: argo-workflows, repo: argoproj/argo-workflows, path: manifests}
+          - {name: argo-rollouts, repo: argoproj/argo-rollouts, path: manifests}
+          - {name: argo-events, repo: argoproj/argo-events, path: manifests}
+          - {name: kserve, repo: kserve/kserve, path: config}
+          - {name: keda, repo: kedacore/keda, path: config}
+          - {name: otel-operator, repo: open-telemetry/opentelemetry-operator, path: config}
+          - {name: external-secrets, repo: external-secrets/external-secrets, path: deploy}
+          - {name: kubeflow-trainer, repo: kubeflow/trainer, path: manifests}
+          - {name: katib, repo: kubeflow/katib, path: manifests}
+          - {name: grafana-operator, repo: grafana/grafana-operator, path: config}
+          - {name: gatekeeper, repo: open-policy-agent/gatekeeper, path: config}
+          - {name: jobset, repo: kubernetes-sigs/jobset, path: config}
     steps:
       - uses: actions/download-artifact@v4
         with:

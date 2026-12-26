@@ -11,8 +11,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {name: old, sha: }
-          - {name: new, sha: }
+          - {name: old, sha: b6f582dc8efad3751761d911fa52c34efc39776f}
+          - {name: new, sha: b3071573e7966f84f5e81252e99c475ee2f5c9dc}
     steps:
       - uses: actions/checkout@v4
         with:

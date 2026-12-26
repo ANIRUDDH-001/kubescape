@@ -693,6 +693,41 @@ func TestApplyKustomizeOverlay_RetainedContainerFixIsNotMoved(t *testing.T) {
 	}
 }
 
+// Only the registered path is the remediation. Another patch file can have the
+// same name.
+func TestApplyKustomizeOverlay_LaterPatchWithTheNameOfTheRemediation(t *testing.T) {
+	root, overlayDir := writeOverlay(t, "", nil)
+	_, errs := fixAppContainer(t, root, overlayDir)
+	require.Empty(t, errs)
+
+	generated, err := os.ReadDir(filepath.Join(overlayDir, "patches"))
+	require.NoError(t, err)
+	require.Len(t, generated, 1)
+	name := generated[0].Name()
+	require.NoError(t, os.Mkdir(filepath.Join(overlayDir, "other"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(overlayDir, "other", name),
+		[]byte("- op: add\n  path: /spec/template/spec/containers/0\n  value:\n    name: sidecar\n    image: busybox\n"), 0600))
+	kustPath := filepath.Join(overlayDir, "kustomization.yaml")
+	kust, err := os.ReadFile(kustPath)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(kustPath,
+		append(kust, "  - path: other/"+name+"\n    target:\n      kind: Deployment\n      name: my-app\n"...), 0600))
+
+	requireProtected := func() {
+		t.Helper()
+		containers := overlayContainersByName(t, renderOverlay(t, overlayDir))
+		require.Len(t, containers, 2)
+		assert.Equal(t, true, containers["app"]["securityContext"].(map[string]interface{})["readOnlyRootFilesystem"])
+		assert.NotContains(t, containers["sidecar"], "securityContext")
+	}
+	requireProtected()
+	requireRefused(t, overlayDir, func() (int, []error) {
+		return fixOverlayPath(t, root, overlayDir, "spec.template.spec.automountServiceAccountToken")
+	})
+	requireRefused(t, overlayDir, func() (int, []error) { return fixAppContainer(t, root, overlayDir) })
+	requireProtected()
+}
+
 // Without container operations nothing in the remediation depends on the
 // container order, so it can move behind a container patch.
 func TestApplyKustomizeOverlay_RetainedPodFixCanMove(t *testing.T) {

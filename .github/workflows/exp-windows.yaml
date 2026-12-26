@@ -1,0 +1,52 @@
+name: exp-windows
+on:
+  push:
+    branches: [exp-windows-links-3]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        code: [new, old]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: old code
+        if: matrix.code == 'old'
+        shell: bash
+        run: git show 148c080:core/pkg/policytest/update.go > core/pkg/policytest/update.go
+      - name: tests
+        shell: bash
+        run: |
+          set +e
+          go test -v -count=1 ./core/pkg/policytest > t.txt; r=$?
+          grep -E '^(ok|FAIL)|--- FAIL|--- SKIP|WithoutVolume|without_a_volume' t.txt | cut -c1-240
+          echo "pass $(grep -c '^--- PASS' t.txt) skip $(grep -c '^--- SKIP' t.txt) fail $(grep -c '^--- FAIL' t.txt)"
+          exit $r
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        goos: [linux, windows]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        env:
+          GOOS: ${{ matrix.goos }}
+        with:
+          version: v2.15.0
+          args: --timeout 20m ./core/pkg/policytest/...

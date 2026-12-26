@@ -1,7 +1,7 @@
 name: exp-checks
 on:
   push:
-    branches: [exp-7474]
+    branches: [exp-7474-b]
 permissions:
   contents: read
 jobs:

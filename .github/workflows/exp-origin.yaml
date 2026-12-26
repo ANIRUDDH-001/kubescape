@@ -31,7 +31,7 @@ jobs:
           P
       - name: tests
         run: |
-          go test -v -count=1 ./core/pkg/fixhandler/... > t.txt; r=$?; grep -E '^(ok|FAIL)|--- FAIL|^--- SKIP|Error:  |\.go:[0-9]+:[0-9]+:' t.txt | cut -c1-260 | head -40; echo "pass $(grep -c '^--- PASS' t.txt) skip $(grep -c '^--- SKIP' t.txt)"; exit $r
+          go test -v -count=1 ./core/pkg/fixhandler/... > t.txt; r=$?; grep -E '^(ok|FAIL)|--- FAIL|^--- SKIP|Error:  |expected: |actual  : |Messages:|\.go:[0-9]+:[0-9]+:' t.txt | cut -c1-260 | head -40; echo "pass $(grep -c '^--- PASS' t.txt) skip $(grep -c '^--- SKIP' t.txt)"; exit $r
         shell: bash {0}
   lint:
     runs-on: ubuntu-latest

@@ -500,10 +500,10 @@ func containersChangeAfterRemediation(meta kustomizationMeta, targetKind, target
 // rendered object, is also right when the remediation runs.
 //
 // The remediation is registered as the last entry under patches, so it sees the result of
-// the overlay's own patches. If those change the containers, the origin manifest says nothing
-// about the index, and the same is true when there is no origin manifest, which is the case
-// if the scan reports the overlay directory as the source. The rendered index is then used as
-// it is, and only a container change that runs after the remediation can make it wrong.
+// the overlay's own patches. Without an origin object, which is the case if those patches
+// change the containers or if the scan reports the overlay directory as the source, the
+// rendered index is used as it is. Only a container change that runs after the remediation
+// can make it wrong.
 //
 // Otherwise the containers in the origin manifest are the ones the remediation sees. An index
 // that was shifted by a later change (e.g. patchesJson6902) is mapped back to them.
@@ -539,7 +539,7 @@ func remapContainerFixPath(renderedObj, originObj map[string]interface{}, fp arm
 				}
 			}
 
-			if originObj != nil && !hasPrecedingContainerPatches(meta, targetKind, selectableName(meta, targetName), selfPatchName, overlayDir, sourceRoot) {
+			if originObj != nil {
 				originContainers := findContainersInObject(originObj, pKey.key)
 				originIdx := -1
 				for oIdx, oC := range originContainers {
@@ -594,12 +594,6 @@ func buildOverlayPatchForResource(fix ResourceFixInfo, opts ...interface{}) ([]k
 
 	workingObj := deepCopyMap(fix.Resource.GetObject())
 
-	originObj, _ := tryResolveOriginObject(fix, meta, sourceRoot)
-	targetExecutionObj := workingObj
-	if originObj != nil {
-		targetExecutionObj = deepCopyMap(originObj)
-	}
-
 	exprKeys := make([]string, 0, len(fix.YamlExpressions))
 	for k := range fix.YamlExpressions {
 		exprKeys = append(exprKeys, k)
@@ -613,6 +607,17 @@ func buildOverlayPatchForResource(fix ResourceFixInfo, opts ...interface{}) ([]k
 	selfPatchName := overlayPatchFileName(fix.Resource)
 	if target, err := resolveTargetIdentity(overlayDir, meta, fix, sourceRoot); err == nil {
 		selfPatchName = overlayPatchFileName(fix.Resource, target)
+	}
+
+	originObj, _ := tryResolveOriginObject(fix, meta, sourceRoot)
+	if originObj != nil && hasPrecedingContainerPatches(meta, fix.Resource.GetKind(), selectableName(meta, fix.Resource.GetName()), selfPatchName, overlayDir, sourceRoot) {
+		// The remediation runs after these patches, so the origin manifest does
+		// not show the containers it sees.
+		originObj = nil
+	}
+	targetExecutionObj := workingObj
+	if originObj != nil {
+		targetExecutionObj = deepCopyMap(originObj)
 	}
 
 	replacements, err := loadReplacements(meta, overlayDir, sourceRoot)

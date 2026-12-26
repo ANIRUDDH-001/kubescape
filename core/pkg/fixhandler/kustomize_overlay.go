@@ -496,17 +496,17 @@ func containersChangeAfterRemediation(meta kustomizationMeta, targetKind, target
 		hasSubsequentJson6902ContainerPatches(meta, targetKind, targetName, overlayDir, sourceRoot)
 }
 
-// remapContainerFixPath resolves the container index in fp against the origin object state
-// (as it exists when Kustomize patches run) rather than the rendered object state.
-// If preceding patches modify containers before the remediation point, the intermediate
-// patched state cannot be safely established from origin alone, and the layout is rejected.
-// If the container was injected by a subsequent overlay transformation (e.g. patchesJson6902),
-// the index is mapped back to the origin container position.
+// remapContainerFixPath checks that the container index in fp, which is the one of the
+// rendered object, is also right when the remediation runs.
 //
-// Without an origin object, which is the usual case because a directory scan reports the
-// overlay directory as the source, the rendered index is used as it is. The remediation is
-// registered as the last entry under patches, so it already sees the result of the overlay's
-// own patches. Only a container change that runs after it can make that index wrong.
+// The remediation is registered as the last entry under patches, so it sees the result of
+// the overlay's own patches. If those change the containers, the origin manifest says nothing
+// about the index, and the same is true when there is no origin manifest, which is the case
+// if the scan reports the overlay directory as the source. The rendered index is then used as
+// it is, and only a container change that runs after the remediation can make it wrong.
+//
+// Otherwise the containers in the origin manifest are the ones the remediation sees. An index
+// that was shifted by a later change (e.g. patchesJson6902) is mapped back to them.
 func remapContainerFixPath(renderedObj, originObj map[string]interface{}, fp armotypes.FixPath, meta kustomizationMeta, selfPatchName, overlayDir string, sourceRoot *os.Root) (armotypes.FixPath, error) {
 	parts, err := parseYAMLPath(fp.Path)
 	if err != nil || len(parts) < 2 {
@@ -530,7 +530,16 @@ func remapContainerFixPath(renderedObj, originObj map[string]interface{}, fp arm
 				return fp, nil
 			}
 
-			if originObj != nil {
+			targetKind := ""
+			targetName := ""
+			if renderedObj != nil {
+				targetKind, _ = renderedObj["kind"].(string)
+				if metaMap, ok := renderedObj["metadata"].(map[string]interface{}); ok {
+					targetName, _ = metaMap["name"].(string)
+				}
+			}
+
+			if originObj != nil && !hasPrecedingContainerPatches(meta, targetKind, selectableName(meta, targetName), selfPatchName, overlayDir, sourceRoot) {
 				originContainers := findContainersInObject(originObj, pKey.key)
 				originIdx := -1
 				for oIdx, oC := range originContainers {
@@ -545,17 +554,6 @@ func remapContainerFixPath(renderedObj, originObj map[string]interface{}, fp arm
 					return fp, fmt.Errorf("unsupported: cannot resolve container index for container %q at Kustomize patches stage: container not present in origin manifest", cName)
 				}
 				if originIdx != pSeq.index {
-					targetKind := ""
-					targetName := ""
-					if renderedObj != nil {
-						targetKind, _ = renderedObj["kind"].(string)
-						if metaMap, ok := renderedObj["metadata"].(map[string]interface{}); ok {
-							targetName, _ = metaMap["name"].(string)
-						}
-					}
-					if hasPrecedingContainerPatches(meta, targetKind, targetName, selfPatchName, overlayDir, sourceRoot) {
-						return fp, fmt.Errorf("unsupported: cannot resolve container index for container %q in %s/%s: preceding patches modify resource container layout before remediation", cName, targetKind, targetName)
-					}
 					if !hasSubsequentJson6902ContainerPatches(meta, targetKind, targetName, overlayDir, sourceRoot) {
 						return fp, fmt.Errorf("unsupported: cannot resolve container index for container %q in %s/%s: container index shifted by unknown transformation", cName, targetKind, targetName)
 					}
@@ -563,16 +561,8 @@ func remapContainerFixPath(renderedObj, originObj map[string]interface{}, fp arm
 					fp.Path = formatYAMLPath(parts)
 				}
 			} else {
-				targetKind := ""
-				targetName := ""
-				if renderedObj != nil {
-					targetKind, _ = renderedObj["kind"].(string)
-					if metaMap, ok := renderedObj["metadata"].(map[string]interface{}); ok {
-						targetName, _ = metaMap["name"].(string)
-					}
-				}
 				if containersChangeAfterRemediation(meta, targetKind, targetName, selfPatchName, overlayDir, sourceRoot) {
-					return fp, fmt.Errorf("unsupported: cannot resolve container index for container %q in %s/%s: origin manifest is unreadable and the overlay modifies containers after the remediation", cName, targetKind, targetName)
+					return fp, fmt.Errorf("unsupported: cannot resolve container index for container %q in %s/%s: the origin manifest does not show it and the overlay modifies containers after the remediation", cName, targetKind, targetName)
 				}
 			}
 			break

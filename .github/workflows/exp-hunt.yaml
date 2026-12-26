@@ -1,0 +1,57 @@
+name: exp-hunt
+on:
+  push:
+    branches: [exp-hunt]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: CGO_ENABLED=0 go build -o ks .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ks
+          path: |
+            ks
+            zz_rt.py
+  hunt:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {name: argocd, repo: argoproj/argo-cd, path: manifests}
+          - {name: kueue, repo: kubernetes-sigs/kueue, path: config}
+          - {name: metrics-server, repo: kubernetes-sigs/metrics-server, path: manifests}
+          - {name: trust-manager, repo: cert-manager/trust-manager, path: deploy}
+          - {name: flux2, repo: fluxcd/flux2, path: manifests}
+          - {name: cluster-api, repo: kubernetes-sigs/cluster-api, path: config}
+          - {name: kube-prometheus, repo: prometheus-operator/kube-prometheus, path: manifests}
+          - {name: tekton, repo: tektoncd/pipeline, path: config}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ks
+      - run: |
+          chmod +x ks
+          pip install -q pyyaml
+          git clone -q --depth 1 https://github.com/${{ matrix.repo }} up
+          KS=$PWD/ks timeout 3000 python3 zz_rt.py run-${{ matrix.name }} up/${{ matrix.path }} 2>&1 | tee out.txt | cut -c1-300 | head -200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.name }}
+          path: |
+            out.txt
+            run-*/before.json
+            run-*/fix.log
+            run-*/src

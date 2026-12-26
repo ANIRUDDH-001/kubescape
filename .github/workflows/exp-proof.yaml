@@ -1,0 +1,43 @@
+name: exp-proof
+on:
+  push:
+    branches: [exp-proof]
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - name: build
+        shell: bash
+        run: |
+          mkdir -p /d/p/before /d/p/after; cp proof.cmd /d/p/
+          git fetch -q origin windows-policytest-destinations
+          git checkout -q 0b83169bc214709781ede845f8176bab0af598c3 && git log -1 --format=%H && go build -o /d/p/before/kubescape.exe .
+          git checkout -q d5d083f && git log -1 --format=%H && go build -o /d/p/after/kubescape.exe .
+      - name: before
+        shell: cmd
+        working-directory: D:\p\before
+        run: call ..\proof.cmd .\kubescape.exe
+        continue-on-error: true
+      - name: after
+        shell: cmd
+        working-directory: D:\p\after
+        run: call ..\proof.cmd .\kubescape.exe
+        continue-on-error: true
+  cidr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: cp cidr.sh /tmp/ && git fetch -q origin callback-cidr-boundary-tests && git checkout -q d64da3a4eb25988fbd8e8edec123d68db93a3c18 && git log -1 --format=%H && (bash /tmp/cidr.sh 2>&1 || true)
+        shell: bash {0}

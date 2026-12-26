@@ -1,0 +1,57 @@
+name: exp-rt
+on:
+  push:
+    branches: [exp-7474-rt]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        include:
+          - {name: old, sha: }
+          - {name: new, sha: }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: cp zz_rt.py /tmp/ && git checkout -q ${{ matrix.sha }} && git log -1 --oneline
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: CGO_ENABLED=0 go build -o ks-${{ matrix.name }} . && cp /tmp/zz_rt.py .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ks-${{ matrix.name }}
+          path: |
+            ks-${{ matrix.name }}
+            zz_rt.py
+  compare:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: katib, repo: kubeflow/katib, path: manifests}
+          - {name: kserve, repo: kserve/kserve, path: config}
+          - {name: otel-operator, repo: open-telemetry/opentelemetry-operator, path: config}
+          - {name: argo-workflows, repo: argoproj/argo-workflows, path: manifests}
+          - {name: keda, repo: kedacore/keda, path: config}
+          - {name: kubeflow-trainer, repo: kubeflow/trainer, path: manifests}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: |
+          chmod +x ks-old ks-new
+          pip install -q pyyaml
+          git clone -q --depth 1 https://github.com/${{ matrix.repo }} up
+          for v in old new; do KS=$PWD/ks-$v timeout 1000 python3 zz_rt.py run-$v up/${{ matrix.path }} > out-$v.txt 2>&1 & done; wait
+          sed -i 's/run-old/run-X/g' out-old.txt; sed -i 's/run-new/run-X/g' out-new.txt
+          echo "LINES $(wc -l < out-old.txt) $(wc -l < out-new.txt)"; diff -r run-old/src run-new/src > src.diff && echo "FILES SAME" || { echo "FILES DIFFER"; head -40 src.diff; }
+          tail -12 out-new.txt | cut -c1-300 | sed 's/^/NEW /'
+          grep -h -c "cannot resolve resource identity\|may rename\|may change the kind" run-old/fix.log run-new/fix.log | tr '\n' ' ' | sed 's/^/REFUSALS /'

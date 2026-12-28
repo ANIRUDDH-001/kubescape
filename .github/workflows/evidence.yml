@@ -1,0 +1,52 @@
+name: evidence for kubescape 7638
+on: { push: { branches: [exp-7638-evidence] } }
+permissions: { contents: read }
+env: { GOFLAGS: -buildvcs=false }
+jobs:
+  overlays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: master, ref: 5fa32658c9 }
+          - { name: head, ref: daa58ebab9 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get kubescape
+        run: |
+          git clone -q --filter=blob:none https://github.com/kubescape/kubescape ks && cd ks
+          git fetch -q origin pull/7638/head && git checkout -q ${{ matrix.ref }} && git log -1 --oneline
+      - uses: actions/setup-go@v5
+        with: { go-version-file: ks/go.mod, cache-dependency-path: ks/go.sum }
+      - run: cd ks && go build -o "$RUNNER_TEMP/kubescape" .
+      - name: Same commands, same input
+        run: |
+          kustomize version
+          INPUTS=1 bash evidence.sh "$RUNNER_TEMP/kubescape" | tee "${{ matrix.name }}.txt"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}.txt" }
+  predict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "master alone", ref: 5fa32658c9, with7628: "no" }
+          - { name: "7638 with 7628", ref: daa58ebab9, with7628: "yes" }
+    steps:
+      - name: Get kubescape
+        run: |
+          git clone -q --filter=blob:none https://github.com/kubescape/kubescape . 
+          git config user.name demo; git config user.email demo@example.com
+          git fetch -q origin pull/7638/head pull/7628/head:pr7628 && git checkout -q ${{ matrix.ref }}
+          if [ "${{ matrix.with7628 }}" = yes ]; then git merge -q --no-edit pr7628; fi
+          git log -3 --oneline
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: ${{ matrix.name }}
+        run: |
+          go test -count=1 ./cmd/predict/ -run TestPSSDirectoryWithPreviousSARIFReport 2>&1 | tail -30 | tee out.txt
+          echo "result: $(grep -cE '^ok' out.txt) ok, $(grep -cE '^FAIL.*predict' out.txt) failed"

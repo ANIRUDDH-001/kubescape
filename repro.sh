@@ -1,9 +1,9 @@
 #!/bin/bash
 # Run in an empty directory. Needs git, go and kustomize.
 git clone -q https://github.com/kubescape/kubescape src
-git -C src fetch -q origin 628f7c3079c2b33dbf0eec22edab3ceed1a069f4
+git -C src fetch -q origin c0b62e53d593e716a58335bd4cbfe531977f2486
 (cd src && git checkout -q 5fa32658c9bfa977a636498ec166932a15c0d5a2 && go build -o ../kubescape-master .)
-(cd src && git checkout -q 628f7c3079c2b33dbf0eec22edab3ceed1a069f4 && go build -o ../kubescape-head .)
+(cd src && git checkout -q c0b62e53d593e716a58335bd4cbfe531977f2486 && go build -o ../kubescape-head .)
 
 # init-container: a patch of the overlay adds an init container
 mkdir -p input/init-container/{base,overlay}

@@ -12,5 +12,6 @@ M.update({'m7-transformers-may-move':('return len(meta.Transformers) > 0 ||\n','
 'm13-any-metadata':('func(p yamlPathPart) bool { return p.key == "metadata" }','func(p yamlPathPart) bool { return true }'),
 'm14-refuse-without-later-write':('parent != "" && writtenAfterPatches(meta, replacements, selectKind, selectName, parent)','parent != ""')})
 M.update({'m15-injected-ignored':('parent := containerFieldParent(efp.Path)','parent := ""'),'m16-injected-origin-index':('err == nil {\n\t\t\t\t\tparent = renderedOnlyParent(','err == nil || true {\n\t\t\t\t\tparent = renderedOnlyParent(')})
+M.update({'m17-earlier-fix-ignored':('!remediationAddsParent(remapped.Path, selfPatchName, overlayDir, sourceRoot)','true'),'m18-any-earlier-fix':('return op.Op == "add" && strings.HasPrefix(pointer, op.Path+"/")','return true')})
 for n,(a,b) in M.items():
     assert s.count(a)==1,(n,s.count(a)); open(f'/tmp/m/{n}.go','w',encoding='utf-8',newline='').write(s.replace(a,b))

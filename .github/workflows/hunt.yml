@@ -18,5 +18,4 @@ jobs:
       - run: |
           git -C src rev-parse HEAD
           (cd src && go build -o ../ks . 2> /dev/null)
-          python3 ci/hunt.py "$PWD/ks" "$PWD/hunt.txt"
-          cat hunt.txt
+          bash ci/ex.sh "$PWD/ks"

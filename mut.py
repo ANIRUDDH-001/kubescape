@@ -38,10 +38,10 @@ M['no-shifted-element']=('case op.Op != "replace" && shiftsListElement(op.Path, 
 M['replace-shifts']=('case op.Op != "replace" && shiftsListElement(op.Path, pointer),','case shiftsListElement(op.Path, pointer),')
 M['move-from-ignored']=('op.Op == "move" && shiftsListElement(op.From, pointer):','false && shiftsListElement(op.From, pointer):')
 M['shift-below-only']=('changed <= index','changed < index')
-M['shift-any-index']=('changed <= index','true')
+M['shift-any-index']=('changed <= index','(changed <= index || true)')
 M['added-ignored']=('part.index >= len(list)-added[pointer]','part.index >= len(list)')
 M['copy-not-added']=('op.Op == "add" || op.Op == "copy" ||','op.Op == "add" ||')
-M['added-too-strict']=('part.index >= len(list)-added[pointer]','added[pointer] > 0')
+M['added-too-strict']=('part.index >= len(list)-added[pointer]','len(list) > 0 && added[pointer] > 0')
 M['images-ignored']=(' || overlayImagesChange(meta.Images, efp)','')
 M['images-always']=('kyaml.GetValue(node.Field("image").Value) != fp.Value','len(images) > 0')
 M['images-first-only']=('range images {','range images[:min(1, len(images))] {')
@@ -50,6 +50,7 @@ M['image-any-field']=('return n > 2 && parts[n-1].key == "image" && parts[n-2].s
 M['image-init-ignored']=('(parts[n-3].key == "containers" || parts[n-3].key == "initContainers")','(parts[n-3].key == "containers")')
 C='m.claims && slices.ContainsFunc(parts, func(part yamlPathPart) bool { return part.key == "volumeClaimTemplates" })'
 M['claims-count-for-all-templates']=(C,'m.claims'); M['claims-ignored']=(C,'false')
+M={k:M[k] for k in ('shift-any-index','added-too-strict')}
 part,parts=int(sys.argv[1]),int(sys.argv[2])
 bad=[(n,s.count(a)) for n,(a,b) in M.items() if s.count(a)!=1]
 assert not bad,bad

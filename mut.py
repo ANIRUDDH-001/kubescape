@@ -4,7 +4,7 @@ M={
 'no-field-check':('if overlayFieldWrites(meta, selectKind, selectName, fix.Resource.GetName(), efp.Path) ||','if'),
 'no-later-patch':('if laterPatchCreates(','if false && laterPatchCreates('),
 'no-parent-fields':('if parent != "" && writtenAfterPatches(','if parent != "" && replacementOverwrites(replacements, selectKind, selectName, parent) && writtenAfterPatches('),
-'no-replicas':('if fieldPathCovers("spec.replicas", parts) &&','if false &&'),
+'no-replicas':('if fieldPathCovers("spec.replicas", parts, &replacementTarget{}) &&','if false &&'),
 'no-namespace':('if meta.Namespace != "" &&','if false &&'),
 'no-selectors':('if m.selectors && !part.sequence {','if false {'),
 'no-parent-of-selector':('|| part.key == "selector" && m.selectors',''),

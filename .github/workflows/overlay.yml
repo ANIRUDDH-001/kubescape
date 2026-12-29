@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {path: ci}
       - uses: actions/checkout@v4
-        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, path: src, fetch-depth: 13}
+        with: {ref: 7be17c344a667664a2e8db6fdfdf73030e046781, path: src, fetch-depth: 13}
       - uses: actions/setup-go@v5
         with: {go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
       - name: all fixhandler tests
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {path: ci}
       - uses: actions/checkout@v4
-        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, path: src, fetch-depth: 13}
+        with: {ref: 7be17c344a667664a2e8db6fdfdf73030e046781, path: src, fetch-depth: 13}
       - uses: actions/setup-go@v5
         with: {go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
       - name: every part of the fix taken out must fail a test
@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, fetch-depth: 13}
+        with: {ref: 7be17c344a667664a2e8db6fdfdf73030e046781, fetch-depth: 13}
       - uses: actions/setup-go@v5
         with: {go-version-file: go.mod}
       - run: |
@@ -63,7 +63,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, fetch-depth: 13}
+        with: {ref: 7be17c344a667664a2e8db6fdfdf73030e046781, fetch-depth: 13}
       - uses: actions/setup-go@v5
         with: {go-version-file: go.mod}
       - name: the code of the last review with the new render tests must fail
@@ -73,3 +73,19 @@ jobs:
           echo "{\"Replace\":{\"$PWD/core/pkg/fixhandler/kustomize_overlay.go\":\"/tmp/old.go\"}}" > /tmp/o.json
           if go test -overlay /tmp/o.json ./core/pkg/fixhandler/ -run "FieldWrittenByKustomizeAfterPatches|ImagesOfTheOverlay" > /tmp/t.txt 2>&1; then echo "THE OLD CODE PASSES"; exit 1; fi
           grep -E -A12 -- '--- FAIL|Error:' /tmp/t.txt | head -80
+  each-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: 7be17c344a667664a2e8db6fdfdf73030e046781, fetch-depth: 13}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - name: every commit of the PR compiles with its tests
+        run: |
+          bad=0
+          for c in $(git rev-list --reverse HEAD~11..HEAD); do
+            git checkout -q "$c"
+            if go vet ./core/pkg/fixhandler/; then echo "compiles $c"; else echo "BROKEN $c"; bad=1; fi
+          done
+          exit $bad

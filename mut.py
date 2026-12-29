@@ -2,7 +2,7 @@ import sys
 s=open('core/pkg/fixhandler/kustomize_overlay.go',encoding='utf-8',newline='').read().replace('\r\n','\n')
 M={
 'no-field-check':('if overlayFieldWrites(meta, selectKind, selectName, fix.Resource.GetName(), efp.Path) {','if false {'),
-'no-later-patch':('if field != "" && laterPatchCreates(','if false && laterPatchCreates('),
+'no-later-patch':('if laterPatchCreates(','if false && laterPatchCreates('),
 'no-parent-fields':('if parent != "" && writtenAfterPatches(','if parent != "" && replacementOverwrites(replacements, selectKind, selectName, parent) && writtenAfterPatches('),
 'no-replicas':('if fieldPathCovers("spec.replicas", parts) &&','if false &&'),
 'no-namespace':('if meta.Namespace != "" &&','if false &&'),
@@ -12,8 +12,8 @@ M={
 'no-buildmetadata':('range meta.BuildMetadata {','range meta.BuildMetadata[:0] {'),
 'no-map-content':('for key := range value {\n				if !slices','for key := range map[string]bool{} {\n				if !slices'),
 'no-list-content':('			if len(value) > 0 {\n				return false','			if false {\n				return false'),
-'templates-always':('(i == 1 || m.templates)','true'),
-'templates-never':('(i == 1 || m.templates)','(i == 1)'),
+'templates-always':('(i == 1 || inTemplates)','true'),
+'templates-never':('(i == 1 || inTemplates)','(i == 1)'),
 'any-key':('return written','return written || true'),
 }
 M.update({'m1-origin-always':('(!changesAfterRemediation(meta, selectKind, selectName, selfPatchName) ||\n\t\t\thasPreceding','(false ||\n\t\t\thasPreceding'),
@@ -28,11 +28,15 @@ M.update({'m7-transformers-may-move':('return len(meta.Transformers) > 0 ||\n','
 'm10-common-labels':('meta.CommonLabels != nil || ',''),'m11-common-annotations':('meta.CommonAnnotations != nil || ',''),'m12-labels':(' || meta.Labels != nil',''),
 'm13-any-metadata':('func(p yamlPathPart) bool { return p.key == "metadata" }','func(p yamlPathPart) bool { return true }'),
 'm14-refuse-without-later-write':('parent != "" && writtenAfterPatches(meta, replacements, selectKind, selectName, parent)','parent != ""')})
-M.update({'m15-injected-ignored':('parent, field := containerFieldParent(efp.Path), ""','parent, field := "", ""'),'m16-injected-origin-index':('err == nil {\n\t\t\t\t\tparent = renderedOnlyParent(','err == nil || true {\n\t\t\t\t\tparent = renderedOnlyParent(')})
+M.update({'m15-injected-ignored':('parent, fields := containerFieldParent(efp.Path), []string(nil)','parent, fields := "", []string(nil)'),'m16-injected-origin-index':('err == nil {\n\t\t\t\t\tparent = renderedOnlyParent(','err == nil || true {\n\t\t\t\t\tparent = renderedOnlyParent(')})
 M.update({'m17-earlier-fix-ignored':('!remediationAddsParent(remapped.Path, selfPatchName, overlayDir, sourceRoot)','true'),'m18-any-earlier-fix':('return op.Op == "add" && strings.HasPrefix(pointer, op.Path+"/")','return true')})
 for n in [n for n in M if n.startswith(('m9-', 'm10-', 'm11-', 'm12-', 'm13-', 'm14-', 'm18-'))]: del M[n]
 M['parent-check-ignores-prefix']=('if op.Op != "add" || !strings.HasPrefix(pointer, op.Path+"/") {','if op.Op != "add" || (false && !strings.HasPrefix(pointer, op.Path+"/")) {')
-M['template-metadata-always']=('(i == 0 || m.templates)','true')
+M['template-metadata-always']=('(i == 0 || inTemplates)','true')
+M['only-the-outermost-parent']=('for _, field := range fields {','for _, field := range fields[:min(1, len(fields))] {')
+M['no-moved-list-element']=('case movesListElement(op.Path, pointer):','case false && movesListElement(op.Path, pointer):')
+C='m.claims && slices.ContainsFunc(parts, func(part yamlPathPart) bool { return part.key == "volumeClaimTemplates" })'
+M['claims-count-for-all-templates']=(C,'m.claims'); M['claims-ignored']=(C,'false')
 part,parts=int(sys.argv[1]),int(sys.argv[2])
 bad=[(n,s.count(a)) for n,(a,b) in M.items() if s.count(a)!=1]
 assert not bad,bad

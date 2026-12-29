@@ -1,0 +1,21 @@
+name: evidence 7638
+on:
+  push:
+    branches: [exp-7638-evidence-2]
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: ci}
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.27.5", cache: false}
+      - run: |
+          go install sigs.k8s.io/kustomize/kustomize/v5@v5.8.3
+          mkdir empty && cd empty && bash ../ci/repro.sh > ../out.txt 2>&1 || true
+          cat ../out.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: evidence, path: out.txt}

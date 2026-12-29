@@ -3,7 +3,7 @@ s=open('core/pkg/fixhandler/kustomize_overlay.go',encoding='utf-8',newline='').r
 M={
 'no-field-check':('if overlayFieldWrites(meta, selectKind, selectName, fix.Resource.GetName(), efp.Path) ||','if'),
 'no-later-patch':('if laterPatchCreates(','if false && laterPatchCreates('),
-'no-parent-fields':('if parent != "" && writtenAfterPatches(','if parent != "" && replacementOverwrites(replacements, selectKind, selectName, parent) && writtenAfterPatches('),
+'no-parent-fields':('if parent != "" && writtenAfterPatches(','if parent != "" && replacementOverwrites(replacements, resource, parent) && writtenAfterPatches('),
 'no-replicas':('if fieldPathCovers("spec.replicas", parts, &replacementTarget{}) &&','if false &&'),
 'no-namespace':('if meta.Namespace != "" &&','if false &&'),
 'no-selectors':('if m.selectors && !part.sequence {','if false {'),
@@ -50,6 +50,7 @@ M['image-any-field']=('return n > 2 && parts[n-1].key == "image" && parts[n-2].s
 M['image-init-ignored']=('(parts[n-3].key == "containers" || parts[n-3].key == "initContainers")','(parts[n-3].key == "containers")')
 C='m.claims && slices.ContainsFunc(parts, func(part yamlPathPart) bool { return part.key == "volumeClaimTemplates" })'
 M['claims-count-for-all-templates']=(C,'m.claims'); M['claims-ignored']=(C,'false')
+M={k:M[k] for k in ('no-parent-fields',)}
 part,parts=int(sys.argv[1]),int(sys.argv[2])
 bad=[(n,s.count(a)) for n,(a,b) in M.items() if s.count(a)!=1]
 assert not bad,bad

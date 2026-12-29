@@ -1,7 +1,7 @@
 import sys
 s=open('core/pkg/fixhandler/kustomize_overlay.go',encoding='utf-8',newline='').read().replace('\r\n','\n')
 M={
-'no-field-check':('if overlayFieldWrites(meta, selectKind, selectName, fix.Resource.GetName(), efp.Path) {','if false {'),
+'no-field-check':('if overlayFieldWrites(meta, selectKind, selectName, fix.Resource.GetName(), efp.Path) ||','if'),
 'no-later-patch':('if laterPatchCreates(','if false && laterPatchCreates('),
 'no-parent-fields':('if parent != "" && writtenAfterPatches(','if parent != "" && replacementOverwrites(replacements, selectKind, selectName, parent) && writtenAfterPatches('),
 'no-replicas':('if fieldPathCovers("spec.replicas", parts) &&','if false &&'),
@@ -34,7 +34,20 @@ for n in [n for n in M if n.startswith(('m9-', 'm10-', 'm11-', 'm12-', 'm13-', '
 M['parent-check-ignores-prefix']=('if op.Op != "add" || !strings.HasPrefix(pointer, op.Path+"/") {','if op.Op != "add" || (false && !strings.HasPrefix(pointer, op.Path+"/")) {')
 M['template-metadata-always']=('(i == 0 || inTemplates)','true')
 M['only-the-outermost-parent']=('for _, field := range fields {','for _, field := range fields[:min(1, len(fields))] {')
-M['no-moved-list-element']=('case movesListElement(op.Path, pointer):','case false && movesListElement(op.Path, pointer):')
+M['no-shifted-element']=('case op.Op != "replace" && shiftsListElement(op.Path, pointer),','case false && shiftsListElement(op.Path, pointer),')
+M['replace-shifts']=('case op.Op != "replace" && shiftsListElement(op.Path, pointer),','case shiftsListElement(op.Path, pointer),')
+M['move-from-ignored']=('op.Op == "move" && shiftsListElement(op.From, pointer):','false && shiftsListElement(op.From, pointer):')
+M['shift-below-only']=('changed <= index','changed < index')
+M['shift-any-index']=('changed <= index','true')
+M['added-ignored']=('part.index >= len(list)-added[pointer]','part.index >= len(list)')
+M['copy-not-added']=('op.Op == "add" || op.Op == "copy" ||','op.Op == "add" ||')
+M['added-too-strict']=('part.index >= len(list)-added[pointer]','added[pointer] > 0')
+M['images-ignored']=(' || overlayImagesChange(meta.Images, efp)','')
+M['images-always']=('kyaml.GetValue(node.Field("image").Value) != fp.Value','len(images) > 0')
+M['images-first-only']=('range images {','range images[:min(1, len(images))] {')
+M['image-volume-ignored']=('return parts[n-3].sequence && parts[n-4].key == "volumes"','return false')
+M['image-any-field']=('return n > 2 && parts[n-1].key == "image" && parts[n-2].sequence &&\n\t\t(parts[n-3].key == "containers" || parts[n-3].key == "initContainers")','return n > 2 && parts[n-1].key == "image"')
+M['image-init-ignored']=('(parts[n-3].key == "containers" || parts[n-3].key == "initContainers")','(parts[n-3].key == "containers")')
 C='m.claims && slices.ContainsFunc(parts, func(part yamlPathPart) bool { return part.key == "volumeClaimTemplates" })'
 M['claims-count-for-all-templates']=(C,'m.claims'); M['claims-ignored']=(C,'false')
 part,parts=int(sys.argv[1]),int(sys.argv[2])

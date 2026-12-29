@@ -5,29 +5,71 @@ on:
 permissions:
   contents: read
 jobs:
-  breakages:
+  tests:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: {part: [0, 1]}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with: {path: ci}
       - uses: actions/checkout@v4
-        with: {ref: 4aef45900b11c477d73c328d309febc663ccaf33, path: src, fetch-depth: 13}
+        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, path: src, fetch-depth: 13}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
+      - name: all fixhandler tests
+        working-directory: src
+        run: |
+          go vet ./core/pkg/fixhandler/
+          go test -v ./core/pkg/fixhandler/ > /tmp/t.txt 2>&1 || { grep -E '^ *--- FAIL|_test.go:' /tmp/t.txt; exit 1; }
+          echo "passed $(grep -c '^--- PASS' /tmp/t.txt), skipped $(grep -c '^--- SKIP' /tmp/t.txt)"
+  breakages:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {part: [0, 1, 2, 3, 4, 5]}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: ci}
+      - uses: actions/checkout@v4
+        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, path: src, fetch-depth: 13}
       - uses: actions/setup-go@v5
         with: {go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
       - name: every part of the fix taken out must fail a test
         working-directory: src
         run: |
-          mkdir -p /tmp/m && python3 ../ci/mut.py ${{ matrix.part }} 2 /tmp/m
+          mkdir -p /tmp/m && python3 ../ci/mut.py ${{ matrix.part }} 6 /tmp/m
           missed=0
           for m in /tmp/m/*.go; do
             n=$(basename "$m" .go)
             echo "{\"Replace\":{\"$PWD/core/pkg/fixhandler/kustomize_overlay.go\":\"$m\"}}" > "/tmp/m/$n.json"
             if ! go vet -overlay "/tmp/m/$n.json" ./core/pkg/fixhandler/ 2>/tmp/v.txt; then echo "DOES NOT BUILD $n"; cat /tmp/v.txt; missed=1
-            elif go test -overlay "/tmp/m/$n.json" ./core/pkg/fixhandler/ -run "Overlay|MetadataWrite|ShiftsList|JsonPatch" > /tmp/o.txt 2>&1; then echo "MISSED $n"; missed=1
+            elif go test -overlay "/tmp/m/$n.json" ./core/pkg/fixhandler/ -run "Overlay|Replacement|MetadataWrite|ShiftsList|JsonPatch" > /tmp/o.txt 2>&1; then echo "MISSED $n"; missed=1
             else echo "caught $n: $(grep -E '^--- FAIL|build failed|panic:' /tmp/o.txt | head -3 | tr '\n' ' ')"; fi
           done
           exit $missed
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, fetch-depth: 13}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: |
+          curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/v2.15.0/install.sh | sh -s -- -b /tmp/bin v2.15.0
+          /tmp/bin/golangci-lint run --timeout 15m --new-from-rev=HEAD~11 ./core/pkg/fixhandler/...
+  old-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: f0bc6b7637213c1dd6c8a9da5f1110d1a3cf951f, fetch-depth: 13}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - name: the code of the last review with the new render tests must fail
+        run: |
+          git show HEAD~1:core/pkg/fixhandler/kustomize_overlay.go > /tmp/old.go
+          printf '\nfunc shiftsListElement(opPath, pointer string) bool { return false }\n' >> /tmp/old.go
+          echo "{\"Replace\":{\"$PWD/core/pkg/fixhandler/kustomize_overlay.go\":\"/tmp/old.go\"}}" > /tmp/o.json
+          if go test -overlay /tmp/o.json ./core/pkg/fixhandler/ -run "FieldWrittenByKustomizeAfterPatches|ImagesOfTheOverlay" > /tmp/t.txt 2>&1; then echo "THE OLD CODE PASSES"; exit 1; fi
+          grep -E -A12 -- '--- FAIL|Error:' /tmp/t.txt | head -80

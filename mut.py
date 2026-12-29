@@ -23,12 +23,12 @@ M.update({'m1-origin-always':('(!changesAfterRemediation(meta, selectKind, selec
 'm5-json6902-ignored':('append(slices.Clone(patchesAfterSelf(meta, selfPatchName).Patches), meta.PatchesJson6902...) {\n\t\tp, _ := raw.(map[string]interface{})\n\t\ttarget','append(slices.Clone(patchesAfterSelf(meta, selfPatchName).Patches), []interface{}{}...) {\n\t\tp, _ := raw.(map[string]interface{})\n\t\ttarget'),
 'm6-after-self-ignored':('append(slices.Clone(patchesAfterSelf(meta, selfPatchName).Patches), meta.PatchesJson6902...) {\n\t\tp, _ := raw.(map[string]interface{})\n\t\ttarget','append([]interface{}{}, meta.PatchesJson6902...) {\n\t\tp, _ := raw.(map[string]interface{})\n\t\ttarget')})
 M.update({'m7-transformers-may-move':('return len(meta.Transformers) > 0 ||\n','return false ||\n'),
-'m8-replacement-ignored':('return replacementOverwrites(replacements, targetKind, targetName, path) ||','return (false && replacementOverwrites(replacements, targetKind, targetName, path)) ||'),
+'m8-replacement-ignored':('return replacementOverwrites(replacements, resource, path) ||','return (false && replacementOverwrites(replacements, resource, path)) ||'),
 'm9-metadata-ignored':('(meta.CommonLabels != nil || meta.CommonAnnotations != nil || meta.Labels != nil)','false'),
 'm10-common-labels':('meta.CommonLabels != nil || ',''),'m11-common-annotations':('meta.CommonAnnotations != nil || ',''),'m12-labels':(' || meta.Labels != nil',''),
 'm13-any-metadata':('func(p yamlPathPart) bool { return p.key == "metadata" }','func(p yamlPathPart) bool { return true }'),
 'm14-refuse-without-later-write':('parent != "" && writtenAfterPatches(meta, replacements, selectKind, selectName, parent)','parent != ""')})
-M.update({'m15-injected-ignored':('parent, fields := containerFieldParent(efp.Path), []string(nil)','parent, fields := "", []string(nil)'),'m16-injected-origin-index':('err == nil {\n\t\t\t\t\tparent = renderedOnlyParent(','err == nil || true {\n\t\t\t\t\tparent = renderedOnlyParent(')})
+M.update({'m15-injected-ignored':('parent, fields := containerFieldParent(efp.Path), []string(nil)','parent, fields := "", []string(nil)'),'m16-injected-origin-index':('err == nil {\n\t\t\t\tparent = renderedOnlyParent(','err == nil || true {\n\t\t\t\tparent = renderedOnlyParent(')})
 M.update({'m17-earlier-fix-ignored':('!remediationAddsParent(remapped.Path, selfPatchName, overlayDir, sourceRoot)','true'),'m18-any-earlier-fix':('return op.Op == "add" && strings.HasPrefix(pointer, op.Path+"/")','return true')})
 for n in [n for n in M if n.startswith(('m9-', 'm10-', 'm11-', 'm12-', 'm13-', 'm14-', 'm18-'))]: del M[n]
 M['parent-check-ignores-prefix']=('if op.Op != "add" || !strings.HasPrefix(pointer, op.Path+"/") {','if op.Op != "add" || (false && !strings.HasPrefix(pointer, op.Path+"/")) {')
@@ -50,7 +50,6 @@ M['image-any-field']=('return n > 2 && parts[n-1].key == "image" && parts[n-2].s
 M['image-init-ignored']=('(parts[n-3].key == "containers" || parts[n-3].key == "initContainers")','(parts[n-3].key == "containers")')
 C='m.claims && slices.ContainsFunc(parts, func(part yamlPathPart) bool { return part.key == "volumeClaimTemplates" })'
 M['claims-count-for-all-templates']=(C,'m.claims'); M['claims-ignored']=(C,'false')
-M={k:M[k] for k in ('shift-any-index','added-too-strict')}
 part,parts=int(sys.argv[1]),int(sys.argv[2])
 bad=[(n,s.count(a)) for n,(a,b) in M.items() if s.count(a)!=1]
 assert not bad,bad

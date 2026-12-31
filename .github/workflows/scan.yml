@@ -1,0 +1,38 @@
+name: oversized scan test
+on:
+  push:
+    branches: [exp-oversized-scan]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: master, ref: ac07c4e7fea44b22e9ea45f48615991f3e7254fb}
+          - {name: fix, ref: ff0661f4f82447bf2b4c5728e50e39324cb656f4}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ matrix.ref }}"}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - name: the test alone, then with every CPU busy
+        run: |
+          go vet ./cmd/mcpserver
+          go test -race -c -o /tmp/mcp.test ./cmd/mcpserver
+          cd cmd/mcpserver
+          t() { echo "$ mcp.test -test.v -test.run TestScanImage_SyncEvictedAndOversizedOmitContinuation"; /tmp/mcp.test -test.v -test.run 'TestScanImage_SyncEvictedAndOversizedOmitContinuation' > /tmp/o.txt 2>&1 || true; grep -E '^ *--- |expected:|actual  :' /tmp/o.txt; }
+          echo "alone, $(nproc) CPUs"; for i in 1 2 3; do t; done
+          echo busy; for i in $(seq $(($(nproc) * 3))); do yes > /dev/null & done
+          for i in 1 2 3; do t; done; pkill yes
+      - name: without the size limit the test fails
+        if: matrix.name == 'fix'
+        run: |
+          sed -i 's/if encodedSize <= scanResultsMaxBytes {/if true {/; s/if encodedSize > scanResultsMaxBytes {/if false {/; s/|| s.bytes > scanResultsMaxBytes-encodedSize//' cmd/mcpserver/image_scan.go
+          git diff --stat
+          if go test ./cmd/mcpserver -run 'TestScanImage_SyncEvictedAndOversizedOmitContinuation' > /tmp/m.txt 2>&1; then echo "NOT CAUGHT"; exit 1; fi
+          grep -E -- '--- FAIL|Error:' /tmp/m.txt | head

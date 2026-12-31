@@ -5,7 +5,8 @@ src={f:open(f,encoding='utf-8',newline='').read().replace('\r\n','\n') for f in 
 M={
 'sources-only-for-replacements':(A,'if len(replacements) > 0 || len(meta.Replicas) > 0 {','if len(replacements) > 0 {'),
 'replicas-ignored':(A,'return resource.mayHaveHadName(name)','return false && resource.mayHaveHadName(name)'),
-'renamed-ignored':(B,'	if t.name == "" {\n		return true\n	}\n	if t.sources == nil {\n		return strings.Contains','	if t.sources == nil {\n		return strings.Contains'),
+'renamed-ignored':(B,'	if t.name == "" || t.mayChange(yamlPathPart{key: "metadata"}, yamlPathPart{key: "name"}) {\n		return true\n	}\n	if t.sources == nil {\n		return strings.Contains','	if t.sources == nil {\n		return strings.Contains'),
+'rename-by-the-fix':(B,' || t.mayChange(yamlPathPart{key: "metadata"}, yamlPathPart{key: "name"})',''),
 'unread-sources-exact':(B,'return strings.Contains(t.name, name)','return t.name == name'),
 'always-a-part':(B,'	if t.sources == nil {\n		return strings.Contains','	if true {\n		return strings.Contains'),
 'no-prefixes':(B,'s.prefixes = append(s.prefixes, prefix)','_ = prefix'),

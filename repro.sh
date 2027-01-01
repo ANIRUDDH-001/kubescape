@@ -1,12 +1,17 @@
 #!/bin/bash
 # Run in an empty directory. Needs git, go, python3 and kustomize.
-OLD=${OLD:-ac07c4e7fea44b22e9ea45f48615991f3e7254fb} NEW=${NEW:-bb4529f4280647c315a223a3b23f623a32890942}
+OLD=${OLD:-2a879eee3f387e01b8195764ad67e66cdfbf3d5a} NEW=${NEW:-dadd5037af33ebcc5a3498538f4641443a4d3784}
+VERSIONS=${VERSIONS:-old new}
 git clone -q "${REPO:-https://github.com/kubescape/kubescape}" src
 for c in $OLD $NEW; do git -C src fetch -q origin $c; done
-(cd src && git checkout -q $OLD && go build -o ../kubescape-old .)
-(cd src && git checkout -q $NEW && go build -o ../kubescape-new .)
+for version in $VERSIONS; do
+  [ $version = old ] && commit=$OLD || commit=$NEW
+  (cd src && git checkout -q $commit && go build -o ../kubescape-$version .)
+  echo "kubescape-$version is built from $(git -C src rev-parse HEAD)"
+done
 
-# No control of the library fixes spec.replicas, so this one does.
+# No control of the library fixes spec.replicas, so this one does:
+# every Deployment needs at least 2.
 python3 - <<'EOF'
 import json
 rule = '''package armo_builtins
@@ -16,9 +21,9 @@ import rego.v1
 deny contains msga if {
 	wl := input[_]
 	wl.kind == "Deployment"
-	not wl.spec.replicas
+	object.get(wl.spec, "replicas", 1) < 2
 	msga := {
-		"alertMessage": sprintf("%v sets no replicas", [wl.metadata.name]),
+		"alertMessage": sprintf("%v has fewer than 2 replicas", [wl.metadata.name]),
 		"packagename": "armo_builtins",
 		"alertScore": 5,
 		"failedPaths": [],
@@ -64,15 +69,26 @@ resources: [../base]
 replicas: [{name: app, count: 2}]
 EOF
 
+# date-prefix: the entry has the name before a prefix that YAML reads as a date,
+# so Kustomize writes the field and the fix must be refused
+mkdir -p input/date-prefix/{base,overlay}
+echo 'resources: [my-app.yaml]' > input/date-prefix/base/kustomization.yaml
+deployment my-app > input/date-prefix/base/my-app.yaml
+cat > input/date-prefix/overlay/kustomization.yaml <<'EOF'
+resources: [../base]
+namePrefix: 2026-12-31
+replicas: [{name: my-app, count: 1}]
+EOF
+
 run() { echo "\$ $*"; eval "$*"; echo "[exit $?]"; }
 set -o pipefail
-for version in old new; do
-  for case in other-name; do
+for version in $VERSIONS; do
+  for case in other-name date-prefix; do
     mkdir -p $version && cp -r input/$case $version/$case
     (cd $version/$case && git init -q && git add . && git -c user.name=x -c user.email=x@example.com commit -qm input)
     echo; echo "=== $version, $case"
     run "./kubescape-$version scan control C-9001 $version/$case/overlay --use-from control.json --keep-local --format json --output $version-$case.json 2>&1"
-    run "./kubescape-$version fix $version-$case.json --no-confirm 2>&1 | sed '/^Usage:/,\$d'"
+    run "./kubescape-$version fix $version-$case.json --no-confirm 2>&1"
     run "diff -ruN -x .git input/$case $version/$case"
     run "kustomize build $version/$case/overlay"
   done

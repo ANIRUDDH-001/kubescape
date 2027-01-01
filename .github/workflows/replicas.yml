@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 env:
-  REF: bb4529f4280647c315a223a3b23f623a32890942
+  REF: dadd5037af33ebcc5a3498538f4641443a4d3784
 jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: {ref: "${{ env.REF }}", fetch-depth: 10}
+        with: {ref: "${{ env.REF }}", fetch-depth: 20}
       - uses: actions/setup-go@v5
         with: {go-version-file: go.mod}
       - name: all fixhandler tests
@@ -39,25 +39,29 @@ jobs:
         working-directory: src
         run: |
           mkdir -p /tmp/m && python3 ../ci/mut.py /tmp/m
-          missed=0
-          for m in /tmp/m/*.json; do
-            n=$(basename "$m" .json)
-            if ! go vet -overlay "$m" ./core/pkg/fixhandler/ 2>/tmp/v.txt; then echo "DOES NOT BUILD $n"; cat /tmp/v.txt; missed=1
-            elif go test -overlay "$m" ./core/pkg/fixhandler/ -run "Overlay|Replacement" > /tmp/o.txt 2>&1; then echo "MISSED $n"; missed=1
-            else echo "caught $n: $(grep -E '^ *--- FAIL|panic:' /tmp/o.txt | head -3 | tr '\n' ' ')"; fi
-          done
-          exit $missed
+          go vet ./core/pkg/fixhandler/ && go test -count=1 ./core/pkg/fixhandler/ -run "Overlay|Replacement"
+          check() {
+            n=$(basename "$1" .json)
+            if ! go vet -overlay "$1" ./core/pkg/fixhandler/ 2>/tmp/v-$n.txt; then echo "DOES NOT BUILD $n: $(head -5 /tmp/v-$n.txt)"; return 1
+            elif go test -overlay "$1" ./core/pkg/fixhandler/ -run "Overlay|Replacement" > /tmp/o-$n.txt 2>&1; then echo "MISSED $n"; return 1
+            else echo "caught $n: $(grep -E '^ *--- FAIL|panic:' /tmp/o-$n.txt | head -3 | tr '\n' ' ')"; fi
+          }
+          export -f check
+          ls /tmp/m/*.json | xargs -P 3 -I{} bash -c 'check {}'
   evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      matrix:
+        version: [old, new]
     steps:
       - uses: actions/checkout@v4
         with: {path: ci}
       - uses: actions/setup-go@v5
-        with: {go-version: stable}
-      - name: raw output of the old and the new version
+        with: {go-version: stable, cache: false}
+      - name: raw output
         run: |
-          mkdir run && cd run && bash ../ci/repro.sh > ../out.txt 2>&1 || true
+          mkdir run && cd run && VERSIONS=${{ matrix.version }} bash ../ci/repro.sh > ../out.txt 2>&1 || true
           cat ../out.txt
       - uses: actions/upload-artifact@v4
-        with: {name: evidence, path: out.txt}
+        with: {name: "evidence-${{ matrix.version }}", path: out.txt}

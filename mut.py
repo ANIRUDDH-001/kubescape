@@ -11,14 +11,16 @@ M={
 'pv-namespace-hidden':('fields:        []string{"name", "namespace"},','fields:        []string{"name"},'),
 'volumes-as-an-object':('podSpecParents: []parentSegment{{key: "volumes", list: true}, {key: source}}','podSpecParents: []parentSegment{{key: "volumes"}, {key: source}}'),
 'pv-rule-on-a-pod':('kinds: []string{"PersistentVolume"}, parents','kinds: []string{"PersistentVolume", "MyCustomResource"}, parents'),
-'no-pod-csi':('append(podVolumeReferenceRules("csi"), persistentVolumeReferenceRules("csi")...)','persistentVolumeReferenceRules("csi")'),
-'stage-on-a-pod':('"nodestagesecretref":         persistentVolumeReferenceRules("csi")','"nodestagesecretref":         append(podVolumeReferenceRules("csi"), persistentVolumeReferenceRules("csi")...)'),
+'no-pod-csi':('append(podVolumeReferenceRules("nodePublishSecretRef", "csi"), persistentVolumeReferenceRules("nodePublishSecretRef", "csi")...)','persistentVolumeReferenceRules("nodePublishSecretRef", "csi")'),
+'any-block-spelling':('return path[len(want)].Key == r.key','return true'),
+'any-parent-spelling':('if path[i].Key != want[i].key','if false'),
+'stage-on-a-pod':('"nodestagesecretref":         persistentVolumeReferenceRules("nodeStageSecretRef", "csi")','"nodestagesecretref":         append(podVolumeReferenceRules("nodeStageSecretRef", "csi"), persistentVolumeReferenceRules("nodeStageSecretRef", "csi")...)'),
 }
 for r in ('nodestage','nodeexpand','controllerpublish','controllerexpand'):
     line=[l for l in src.split('\n') if l.startswith('\t"%ssecretref":'%r)][0]; M['no-'+r]=(line+'\n','')
 for i,fn in enumerate(('podVolume','persistentVolume')):
     for s in ("cephfs","cinder","flexVolume","iscsi","rbd","scaleIO","storageos"):
-        a=fn+'ReferenceRules("cephfs", "cinder", "flexVolume", "iscsi", "rbd", "scaleIO", "storageos")'
+        a=fn+'ReferenceRules("secretRef", "cephfs", "cinder", "flexVolume", "iscsi", "rbd", "scaleIO", "storageos")'
         M['no-%s-%s'%(fn,s)]=(a,a.replace('"%s"'%s,'"nfs"'))
 for n,(a,b) in M.items():
     assert src.count(a)==1,(n,src.count(a))

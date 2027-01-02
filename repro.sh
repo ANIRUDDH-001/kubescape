@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run in an empty directory. Needs git, go, python3 and jq. Every name in it is made up.
-OLD=${OLD:-9efd73be9cb1d8b812fbf2e7081bb72982e4c74f} NEW=${NEW:-5cf590b43eb86accc91db4586539b0a1e0786a79}
+OLD=${OLD:-9efd73be9cb1d8b812fbf2e7081bb72982e4c74f} NEW=${NEW:-c7445379fbabdb8aa43f65fb8df28f837835be10}
 git clone -q "${REPO:-https://github.com/kubescape/kubescape}" src
 for c in $OLD $NEW; do git -C src fetch -q origin $c; done
 (cd src && git checkout -q $OLD && go build -o ../kubescape-old .)
@@ -58,13 +58,12 @@ rule = '''package armo_builtins
 
 import rego.v1
 
-paths := {
-	"Pod": ["spec.volumes[0].csi.nodePublishSecretRef.name", "spec.volumes[0].csi.nodePublishSecretRef.raw"],
-	"PersistentVolume": ["spec.csi.nodeStageSecretRef.name"],
-	"Storage": ["spec.volumes[0].csi.nodePublishSecretRef.name"],
-}
-
 deny contains msga if {
+	paths := {
+		"Pod": ["spec.volumes[0].csi.nodePublishSecretRef.name", "spec.volumes[0].csi.nodePublishSecretRef.raw"],
+		"PersistentVolume": ["spec.csi.nodeStageSecretRef.name"],
+		"Storage": ["spec.volumes[0].csi.nodePublishSecretRef.name"],
+	}
 	obj := input[_]
 	msga := {
 		"alertMessage": "the volume uses a shared Secret",
@@ -83,7 +82,7 @@ control = {"name": "Volumes use their own Secret", "controlID": "C-9001", "descr
                                  "resources": ["Pod", "PersistentVolume", "Storage"]}]}]}
 json.dump(control, open("control.json", "w"))
 EOF
-echo '{}' > inputs.json
+echo '{"unused": ["x"]}' > inputs.json
 echo '[]' > exceptions.json
 
 scan() { # <binary> <report> [flags]

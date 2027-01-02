@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run in an empty directory. Needs git, go, python3 and kustomize.
-OLD=${OLD:-2a879eee3f387e01b8195764ad67e66cdfbf3d5a} NEW=${NEW:-dadd5037af33ebcc5a3498538f4641443a4d3784}
+OLD=${OLD:-efbcacaa8887eae2b35b32f5bbe89f74b44799a6} NEW=${NEW:-bd9cbc2056cdb1a4a26f1901c0650c1d2ea757b4}
 VERSIONS=${VERSIONS:-old new}
 git clone -q "${REPO:-https://github.com/kubescape/kubescape}" src
 for c in $OLD $NEW; do git -C src fetch -q origin $c; done

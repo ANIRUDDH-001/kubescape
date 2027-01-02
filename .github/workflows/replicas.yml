@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 env:
-  REF: dadd5037af33ebcc5a3498538f4641443a4d3784
+  REF: bd9cbc2056cdb1a4a26f1901c0650c1d2ea757b4
 jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: {ref: "${{ env.REF }}", fetch-depth: 20}
+        with: {ref: "${{ env.REF }}", fetch-depth: 0}
       - uses: actions/setup-go@v5
         with: {go-version-file: go.mod}
       - name: all fixhandler tests
@@ -22,7 +22,7 @@ jobs:
           echo "passed $(grep -c '^--- PASS' /tmp/t.txt), skipped $(grep -c '^--- SKIP' /tmp/t.txt)"
       - name: the new test fails on the old code
         run: |
-          git checkout -q 93d5ec853aa60eea6c0f68be84f75a8c5fc01b28 -- core/pkg/fixhandler/kustomize_overlay.go core/pkg/fixhandler/kustomize_overlay_replacement.go
+          git checkout -q efbcacaa8887eae2b35b32f5bbe89f74b44799a6 -- core/pkg/fixhandler/kustomize_overlay.go core/pkg/fixhandler/kustomize_overlay_replacement.go
           if go test ./core/pkg/fixhandler/ -run 'ReplicasOf(AnotherName|TheNameInTheFix)' > /tmp/o.txt 2>&1; then echo "THE OLD CODE PASSES"; exit 1; fi
           grep -E -- '--- FAIL' /tmp/o.txt
   breakages:
